@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e9dcc0">
+<title>کوچه‌گرد یزد | یک بازی کاغذی</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light; --ink: #39291f; --paper: #f7eedc; --teal: #367f7b; --rust: #a64f32; --gold: #d29d49; }
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #d8c49c; }
+  body { color: var(--ink); font-family: Tahoma, "Segoe UI", sans-serif; }
+  canvas { display: block; touch-action: none; cursor: grab; }
+  #hud { position: fixed; z-index: 3; inset: max(14px, env(safe-area-inset-top)) 16px auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
+  .paper-panel { background: rgba(248, 239, 220, .94); border: 1px solid rgba(89, 61, 40, .25); box-shadow: 0 5px 18px rgba(67, 43, 26, .18), inset 0 0 0 4px rgba(255,255,255,.25); border-radius: 5px; }
+  .brand { padding: 10px 14px; min-width: 190px; }
+  .brand small { display: block; color: #806b52; font-size: 11px; letter-spacing: .04em; }
+  .brand strong { display: block; margin-top: 2px; font-size: 18px; }
+  #progressBox { padding: 10px 13px; min-width: 195px; text-align: center; }
+  #progress { font-size: 13px; font-weight: 700; }
+  #progressMarks { display: flex; justify-content: center; gap: 7px; margin-top: 8px; direction: ltr; }
+  .progress-mark { width: 13px; height: 13px; border: 2px solid #aa9676; border-radius: 50%; background: #f7eedc; }
+  .progress-mark.done { background: var(--teal); border-color: #286562; box-shadow: 0 0 0 2px #c5d6c6; }
+  #goal { position: fixed; z-index: 3; right: 16px; top: 89px; max-width: min(320px, calc(100vw - 32px)); padding: 9px 13px; font-size: 13px; line-height: 1.65; pointer-events: none; }
+  #goal b { color: #286562; }
+  #toast { position: fixed; z-index: 5; top: 50%; left: 50%; width: min(370px, calc(100vw - 32px)); padding: 15px 18px; transform: translate(-50%, -40%) scale(.96); opacity: 0; transition: .25s ease; pointer-events: none; text-align: center; }
+  #toast.visible { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  #toast strong { display: block; font-size: 18px; margin-bottom: 5px; }
+  #toast p { margin: 0; font-size: 13px; line-height: 1.75; }
+  #toast .toast-tag { display: inline-block; margin-bottom: 8px; color: #8d5c28; font-size: 11px; }
+  #controls { position: fixed; z-index: 3; left: 16px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 6px; align-items: end; pointer-events: none; }
+  .keys { padding: 8px 11px; font-size: 11px; line-height: 1.7; color: #705b43; }
+  .keys b { color: #39291f; }
+  #touchPad { display: none; grid-template: repeat(2, 42px) / repeat(3, 42px); gap: 4px; pointer-events: auto; direction: ltr; }
+  #touchPad button { border: 1px solid #9b835f; border-radius: 6px; background: rgba(248,239,220,.93); color: #4a3728; font: bold 18px Tahoma; touch-action: none; }
+  #touchPad button:active { background: #d9c99e; }
+  #intro, #finish { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(61, 44, 31, .3); transition: opacity .3s ease, visibility .3s ease; }
+  #intro.off, #finish.off { opacity: 0; visibility: hidden; pointer-events: none; }
+  .dialog { width: min(510px, 100%); padding: clamp(22px, 5vw, 36px); text-align: center; }
+  .dialog .eyebrow { color: #8b6940; font-size: 12px; letter-spacing: .08em; }
+  .dialog h1 { margin: 8px 0 10px; font-size: clamp(26px, 7vw, 42px); line-height: 1.25; }
+  .dialog p { margin: 0 auto 18px; max-width: 390px; color: #66513d; font-size: 14px; line-height: 1.9; }
+  .route { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 15px 0 22px; color: #745a3f; font-size: 11px; }
+  .route span { padding: 5px 8px; border-radius: 3px; background: rgba(212, 194, 158, .45); }
+  .route i { color: #b6925e; font-style: normal; }
+  .action { border: 0; border-radius: 4px; padding: 12px 25px; background: var(--teal); color: #fff8e9; font: bold 15px Tahoma; cursor: pointer; box-shadow: 0 3px 0 #245b58; }
+  .action:hover { background: #2d716d; }
+  #error { position: fixed; z-index: 20; inset: 0; display: none; place-items: center; padding: 24px; background: #f3e7d0; text-align: center; line-height: 1.8; }
+  @media (max-width: 620px) {
+    #hud { inset-inline: 10px; top: max(10px, env(safe-area-inset-top)); }
+    .brand { min-width: 0; padding: 8px 10px; }
+    .brand strong { font-size: 15px; }
+    #progressBox { min-width: 140px; padding: 8px 9px; }
+    #goal { top: 74px; right: 10px; font-size: 12px; }
+    #touchPad { display: grid; }
+    .keys { display: none; }
+    #controls { left: 10px; bottom: max(10px, env(safe-area-inset-bottom)); }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "papercraft/": "./vendor/"
+} }
+</script>
+</head>
+<body>
+<div id="hud" aria-live="polite">
+  <div class="brand paper-panel"><small>یک سفر کوچک در شهر بادگیرها</small><strong>کوچه‌گرد یزد</strong></div>
+  <div id="progressBox" class="paper-panel"><div id="progress">۰ از ۵ یادگاری</div><div id="progressMarks" aria-hidden="true"></div></div>
+</div>
+<div id="goal" class="paper-panel">نشان فیروزه‌ای را پیدا کن و به ایستگاه بعدی برس.</div>
+<div id="toast" class="paper-panel" role="status"><span class="toast-tag">یادگاری تازه</span><strong></strong><p></p></div>
+<div id="controls">
+  <div class="keys paper-panel"><b>W A S D</b> یا کلیدهای جهت‌نما برای حرکت<br>کشیدن تصویر برای چرخاندن دوربین</div>
+  <div id="touchPad" aria-label="دکمه‌های حرکت">
+    <span></span><button data-code="KeyW" aria-label="جلو">↑</button><span></span>
+    <button data-code="KeyA" aria-label="چپ">←</button><button data-code="KeyS" aria-label="عقب">↓</button><button data-code="KeyD" aria-label="راست">→</button>
+  </div>
+</div>
+<div id="intro">
+  <section class="dialog paper-panel">
+    <div class="eyebrow">بازی گردشگریِ پاپ‌آپ</div>
+    <h1>در کوچه‌های یزد<br>گم شو، کشف کن!</h1>
+    <p>در کوچه‌های خشتی قدم بزن، پنج یادگاری فیروزه‌ای را پیدا کن و با چند گوشه از تاریخ یزد آشنا شو.</p>
+    <div class="route"><span>امیرچخماق</span><i>←</i><span>مسجد جامع</span><i>←</i><span>باغ دولت‌آباد</span><i>←</i><span>بازار</span><i>←</i><span>آتشکده</span></div>
+    <button id="startButton" class="action">شروع گردش</button>
+  </section>
+</div>
+<div id="finish" class="off">
+  <section class="dialog paper-panel">
+    <div class="eyebrow">گردش کامل شد</div>
+    <h1>یزد را کشف کردی!</h1>
+    <p>پنج یادگاری در دفتر سفرت ثبت شد. شهر بادگیرها هنوز کوچه‌های زیادی برای گشتن دارد.</p>
+    <button id="againButton" class="action">یک دور دیگر</button>
+  </section>
+</div>
+<div id="error">برای اجرای این بازی، صفحه را از طریق یک وب‌سرور محلی باز کن.</div>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>
